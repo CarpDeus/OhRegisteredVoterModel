@@ -28,7 +28,7 @@ public class PipelineTests
             using (var writer = new StreamWriter(Path.Combine(input, "voters.csv")))
             {
                 writer.WriteLine(string.Join(",", headers.Select(CsvField)));
-                for (int i = 0; i < 102; i++)
+                for (int i = 0; i < 5001; i++)
                 {
                     fields[0] = $"voter-{i}";
                     writer.WriteLine(string.Join(",", fields.Select(CsvField)));
@@ -50,8 +50,8 @@ public class PipelineTests
             });
 
             // Assert
-            batchSizes.Should().Equal(101, 1);
-            received.Should().HaveCount(102);
+            batchSizes.Should().Equal(5000, 1);
+            received.Should().HaveCount(5001);
             receivedElections.Should().HaveCount(3);
             received[0].DataDetails.Last_Name.Should().Be("Doe, \"Junior\"|Smith");
             System.Text.Json.JsonSerializer.Serialize(received[0]).Should().Be(System.Text.Json.JsonSerializer.Serialize(original));
@@ -60,7 +60,48 @@ public class PipelineTests
                 ["Primary-2024-11-03"] = "D",
                 ["Primary-2020-03-01"] = ""
             });
-            received[101].VoterId.Should().Be("voter-101");
+            received[5000].VoterId.Should().Be("voter-5000");
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Test]
+    public void ReadFiles_HistoryLimitReached_FlushesBeforeVoterLimitWithoutSplittingHistory()
+    {
+        // Arrange
+        string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        string input = Path.Combine(root, "input");
+        string output = Path.Combine(root, "output");
+        Directory.CreateDirectory(input);
+        try
+        {
+            string[] elections = Enumerable.Range(1, 50).Select(day =>
+                "Primary-" + new DateOnly(2025, 1, 1).AddDays(day).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            string[] fields = Enumerable.Repeat("", FileProcessor.VoterColumns.Length + elections.Length).ToArray();
+            fields[7] = "1980-01-02";
+            fields[8] = "2024-01-02";
+            using (var writer = new StreamWriter(Path.Combine(input, "voters.csv")))
+            {
+                writer.WriteLine(string.Join(",", FileProcessor.VoterColumns.Concat(elections)));
+                for (int i = 0; i < 1001; i++)
+                {
+                    fields[0] = $"voter-{i}";
+                    writer.WriteLine(string.Join(",", fields));
+                }
+            }
+            FileProcessor.ProcessFiles(input, output);
+            var received = new List<(int Voters, int History)>();
+            (int Voters, int History)[] expected = [(1000, 50000), (1, 50)];
+
+            // Act
+            DatabaseLoader.ReadFiles(DatabaseLoader.FindFiles(output), _ => { }, batch =>
+                received.Add((batch.Count, batch.Sum(voter => voter.VoterHistoricalData.Count))));
+
+            // Assert
+            received.Should().Equal(expected);
         }
         finally
         {

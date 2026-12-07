@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Data.SqlClient;
 using Microsoft.VisualBasic.FileIO;
 
 namespace PreprocessingData;
@@ -8,10 +9,12 @@ public static class DatabaseLoader
     public static void Load(string inputDirectory, string connectionString, bool clearExisting)
     {
         string[] voterFiles = FindFiles(inputDirectory);
-        if (clearExisting) DataProcessing.ClearData(connectionString);
+        using var connection = new SqlConnection(connectionString);
+        connection.Open();
+        if (clearExisting) DataProcessing.ClearData(connection);
         ReadFiles(voterFiles,
-            elections => DataProcessing.AddElectionsToDb(elections, connectionString),
-            voters => DataProcessing.AddVoterDataToDb(voters, connectionString));
+            elections => DataProcessing.AddElectionsToDb(elections, connection),
+            voters => DataProcessing.AddVoterDataToDb(voters, connection));
     }
 
     internal static string[] FindFiles(string inputDirectory)
@@ -67,7 +70,8 @@ public static class DatabaseLoader
             }
             writeElections(elections);
 
-            var batch = new List<LineProcessor>(101);
+            var batch = new List<LineProcessor>(DataProcessing.VoterBatchSize);
+            int historyCount = 0;
             while (!voters.EndOfData)
             {
                 string[] fields = ReadRow(voters, FileProcessor.VoterColumns.Length, voterFile);
@@ -86,10 +90,12 @@ public static class DatabaseLoader
                         throw new InvalidDataException($"Invalid election history row in {prefix}.ElectionData.txt.");
                 }
                 batch.Add(voter);
-                if (batch.Count == 101)
+                historyCount += count;
+                if (batch.Count >= DataProcessing.VoterBatchSize || historyCount >= DataProcessing.HistoryBatchSize)
                 {
                     writeVoters(batch);
                     batch.Clear();
+                    historyCount = 0;
                 }
             }
             if (!checks.EndOfData || !history.EndOfData)
