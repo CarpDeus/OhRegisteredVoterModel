@@ -106,6 +106,48 @@ public class PipelineTests
     }
 
     [Test]
+    public void ProcessFiles_InvalidLaterRow_RemovesAllPartialOutputFiles()
+    {
+        // Arrange
+        string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        string input = Path.Combine(root, "input");
+        string output = Path.Combine(root, "output");
+        Directory.CreateDirectory(input);
+        try
+        {
+            string[] validFields = Enumerable.Repeat("", FileProcessor.VoterColumns.Length + 1).ToArray();
+            validFields[0] = "voter-1";
+            validFields[7] = "1980-01-02";
+            validFields[8] = "2024-01-02";
+            validFields[46] = "D";
+            string[] invalidFields = validFields[..^1];
+            File.WriteAllLines(Path.Combine(input, "voters.csv"), [
+                string.Join(",", FileProcessor.VoterColumns.Append("Primary-2024-11-03")),
+                string.Join(",", validFields),
+                string.Join(",", invalidFields)
+            ]);
+            string[] expectedOutputs =
+            [
+                Path.Combine(output, "voters.Voter.txt"),
+                Path.Combine(output, "voters.ElectionData.txt"),
+                Path.Combine(output, "voters.VoterCheck.txt"),
+                Path.Combine(output, "voters.Elections.txt")
+            ];
+
+            // Act
+            Action act = () => FileProcessor.ProcessFiles(input, output);
+
+            // Assert
+            act.Should().Throw<InvalidDataException>();
+            expectedOutputs.Should().OnlyContain(path => !File.Exists(path));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Test]
     public void ProcessFiles_OutputInsideInput_RejectsRecursiveOutput()
     {
         // Arrange

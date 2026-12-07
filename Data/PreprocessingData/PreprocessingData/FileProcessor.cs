@@ -97,40 +97,56 @@ public static class FileProcessor
         if (elections.Select(e => e.ElectionName).Distinct(StringComparer.Ordinal).Count() != elections.Length)
             throw new InvalidDataException($"Duplicate election headers in {inputFile}.");
 
-        using var voters = new StreamWriter(Path.Combine(outputDirectory, name + ".Voter.txt"), false, new UTF8Encoding(false), 65536);
-        using var history = new StreamWriter(Path.Combine(outputDirectory, name + ".ElectionData.txt"), false, new UTF8Encoding(false), 65536);
-        using var checks = new StreamWriter(Path.Combine(outputDirectory, name + ".VoterCheck.txt"), false, new UTF8Encoding(false), 65536);
-        using var electionWriter = new StreamWriter(Path.Combine(outputDirectory, name + ".Elections.txt"), false, new UTF8Encoding(false), 65536);
-        WriteFields(voters, VoterColumns);
-        WriteFields(history, "SOS_VOTERID", "ElectionName", "VoterRegisteredAs");
-        WriteFields(checks, "SOS_VOTERID", "REGISTRATION_DATE", "NumberOfElectionRecords");
-        WriteFields(electionWriter, "ElectionName", "ElectionDate", "ElectionType");
-        foreach (var election in elections)
-            WriteFields(electionWriter, election.ElectionName, election.ElectionDate.ToString("yyyy-MM-dd"), election.ElectionType);
-
-        long voterCount = 0;
-        long historyCount = 0;
-        while (!parser.EndOfData)
+        string[] outputFiles =
         {
-            string[] fields = parser.ReadFields() ?? throw new InvalidDataException($"Missing row in {inputFile}.");
-            if (fields.Length != headers.Length)
-                throw new InvalidDataException($"Unexpected column count in {inputFile} near line {parser.LineNumber}.");
-            DateOnly.TryParse(fields[8].Replace("\"", ""), out DateOnly registrationDate);
-            WriteFields(voters, fields.Take(VoterColumns.Length).ToArray());
-            int count = 0;
-            for (int i = 0; i < elections.Length; i++)
+            Path.Combine(outputDirectory, name + ".Voter.txt"),
+            Path.Combine(outputDirectory, name + ".ElectionData.txt"),
+            Path.Combine(outputDirectory, name + ".VoterCheck.txt"),
+            Path.Combine(outputDirectory, name + ".Elections.txt")
+        };
+        try
+        {
+            using var voters = new StreamWriter(outputFiles[0], false, new UTF8Encoding(false), 65536);
+            using var history = new StreamWriter(outputFiles[1], false, new UTF8Encoding(false), 65536);
+            using var checks = new StreamWriter(outputFiles[2], false, new UTF8Encoding(false), 65536);
+            using var electionWriter = new StreamWriter(outputFiles[3], false, new UTF8Encoding(false), 65536);
+            WriteFields(voters, VoterColumns);
+            WriteFields(history, "SOS_VOTERID", "ElectionName", "VoterRegisteredAs");
+            WriteFields(checks, "SOS_VOTERID", "REGISTRATION_DATE", "NumberOfElectionRecords");
+            WriteFields(electionWriter, "ElectionName", "ElectionDate", "ElectionType");
+            foreach (var election in elections)
+                WriteFields(electionWriter, election.ElectionName, election.ElectionDate.ToString("yyyy-MM-dd"), election.ElectionType);
+
+            long voterCount = 0;
+            long historyCount = 0;
+            while (!parser.EndOfData)
             {
-                string value = fields[VoterColumns.Length + i];
-                if (registrationDate < elections[i].ElectionDate || value.Length < 2)
+                string[] fields = parser.ReadFields() ?? throw new InvalidDataException($"Missing row in {inputFile}.");
+                if (fields.Length != headers.Length)
+                    throw new InvalidDataException($"Unexpected column count in {inputFile} near line {parser.LineNumber}.");
+                DateOnly.TryParse(fields[8].Replace("\"", ""), out DateOnly registrationDate);
+                WriteFields(voters, fields.Take(VoterColumns.Length).ToArray());
+                int count = 0;
+                for (int i = 0; i < elections.Length; i++)
                 {
-                    WriteFields(history, fields[0], elections[i].ElectionName, value);
-                    count++;
+                    string value = fields[VoterColumns.Length + i];
+                    if (registrationDate < elections[i].ElectionDate || value.Length < 2)
+                    {
+                        WriteFields(history, fields[0], elections[i].ElectionName, value);
+                        count++;
+                    }
                 }
+                WriteFields(checks, fields[0], registrationDate.ToString("yyyy-MM-dd"), count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                voterCount++;
+                historyCount += count;
             }
-            WriteFields(checks, fields[0], registrationDate.ToString("yyyy-MM-dd"), count.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            voterCount++;
-            historyCount += count;
+            Console.WriteLine($"{name}: {voterCount:N0} voters, {historyCount:N0} election records");
         }
-        Console.WriteLine($"{name}: {voterCount:N0} voters, {historyCount:N0} election records");
+        catch
+        {
+            foreach (string outputFile in outputFiles)
+                File.Delete(outputFile);
+            throw;
+        }
     }
 }
