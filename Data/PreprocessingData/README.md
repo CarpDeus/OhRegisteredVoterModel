@@ -18,7 +18,7 @@ The `load` command reads each complete set of files and uses `SqlBulkCopy` direc
 
 Loading reuses one SQL connection and flushes a batch after 5,000 voters or 50,000 history records, whichever comes first (a single voter's history stays together). Each voter batch writes voters, history, and per-voter counts in one transaction. Election batches are committed separately. Bulk copies request table locks, so schedule loads away from competing staging-table writers/readers; each bulk-copy operation has a 120-second timeout.
 
-Loading appends by default, including election catalogs from each file set; it does not deduplicate or provide resumable retries. Pass `--clear-existing` to truncate the four staging tables in one transaction before loading. Earlier committed batches remain if a later batch fails; clear and reload as appropriate. The database user needs bulk-insert permissions on the staging tables (and `ALTER` for truncation). No indexes, recovery settings, or schema changes are required.
+Loading appends by default, including election catalogs from each file set; it does not deduplicate or provide resumable retries. Pass `--clear-existing` to truncate the four staging tables in one transaction before loading. Earlier committed batches remain if a later batch fails; clear and reload as appropriate. For the provided staging schema, the database user needs `SELECT` and `INSERT` on the four staging tables (and `ALTER` on them for truncation). No indexes, recovery settings, or schema changes are required.
 
 Do not edit or move individual files in a set. Use the same date culture for parsing and loading, since the original voter dates are retained.
 
