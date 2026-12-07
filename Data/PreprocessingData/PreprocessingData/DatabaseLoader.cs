@@ -17,6 +17,15 @@ public static class DatabaseLoader
     internal static string[] FindFiles(string inputDirectory)
     {
         string[] voterFiles = Directory.GetFiles(inputDirectory, "*.Voter.txt", System.IO.SearchOption.AllDirectories);
+        foreach (string suffix in new[] { ".ElectionData.txt", ".VoterCheck.txt", ".Elections.txt" })
+        {
+            foreach (string companionFile in Directory.EnumerateFiles(inputDirectory, "*" + suffix, System.IO.SearchOption.AllDirectories))
+            {
+                string voterFile = companionFile[..^suffix.Length] + ".Voter.txt";
+                if (!File.Exists(voterFile))
+                    throw new FileNotFoundException($"Missing voter file for {companionFile}.", voterFile);
+            }
+        }
         Array.Sort(voterFiles, StringComparer.Ordinal);
         if (voterFiles.Length == 0)
             throw new InvalidDataException($"No voter files found in {inputDirectory}.");
