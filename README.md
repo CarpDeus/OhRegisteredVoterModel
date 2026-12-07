@@ -11,3 +11,5 @@ Once the files are extracted, use the executable created from the [PreProcessing
 .\PreprocessingData.exe load -i F:\VoterData\Output\Ohio\PreprocessedData -c "<connection-string>"
 ```
 See the [preprocessing README](Data/PreprocessingData/README.md) for staging requirements and the optional `--clear-existing` flag.
+
+For the SQL Server-backed turnout model baseline, see the [turnout model guide](TurnoutModel/README.md).
