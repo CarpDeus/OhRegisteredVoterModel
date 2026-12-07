@@ -146,7 +146,16 @@ public class DataProcessing
         table.Columns.Add("Registration_Date", typeof(DateTime)).AllowDBNull = false;
         table.Columns.Add("NumberOfElectionRecords", typeof(int)).AllowDBNull = false;
         foreach (var voter in voters)
+        {
+            if (voter.RegistrationDate == DateOnly.MinValue &&
+                (!DateOnly.TryParse(voter.DataDetails?.Registration_Date?.Replace("\"", ""), out DateOnly sourceDate)
+                 || sourceDate != DateOnly.MinValue))
+            {
+                throw new InvalidDataException("Cannot load a voter with a missing or invalid registration date.");
+            }
+
             table.Rows.Add(voter.VoterId, voter.RegistrationDate.ToDateTime(TimeOnly.MinValue), voter.VoterHistoricalData.Count);
+        }
         return table;
     }
 
