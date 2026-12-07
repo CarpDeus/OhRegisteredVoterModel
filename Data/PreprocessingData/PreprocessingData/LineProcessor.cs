@@ -116,19 +116,28 @@ namespace PreprocessingData
             VoterId = string.Empty;
         }
 
+        private static string[] ParseFields(string voterInputData)
+        {
+            using var parser = new TextFieldParser(new StringReader(voterInputData))
+            {
+                HasFieldsEnclosedInQuotes = true
+            };
+            parser.SetDelimiters(",");
+            return parser.ReadFields() ?? throw new InvalidDataException("Missing voter data.");
+        }
+
         public LineProcessor(string voterInputData, string[] VoterColumns, string[] HeaderColumns, ElectionData electionData)
+            : this(ParseFields(voterInputData), VoterColumns, HeaderColumns, electionData)
+        {
+        }
+
+        internal LineProcessor(string[] parsedData, string[] VoterColumns, string[] HeaderColumns, ElectionData electionData)
         {
             VoterData = string.Empty;
             
             StringBuilder sbVoterData = new StringBuilder();
             VoterHistoricalData = new Dictionary<string, string>();
             ErrorLog = new Dictionary<string, string>();
-            TextFieldParser parser = new TextFieldParser(new StringReader(voterInputData))
-            {
-                HasFieldsEnclosedInQuotes = true
-            };
-            parser.SetDelimiters(",");
-            string[] parsedData = parser.ReadFields();
             DateOnly birthDate;
 
             if (!DateOnly.TryParse(parsedData[7].Replace("\"", ""), out birthDate))
