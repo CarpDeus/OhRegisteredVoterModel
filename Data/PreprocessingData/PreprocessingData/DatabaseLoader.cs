@@ -45,6 +45,9 @@ public static class DatabaseLoader
 
     internal static void ReadFiles(string[] voterFiles, Action<ElectionData> writeElections, Action<List<LineProcessor>> writeVoters)
     {
+        Int32 totalVoters = 0;
+        Int32 voterRecords = 0;
+        DateTime startedProcessing = DateTime.UtcNow;
         foreach (string voterFile in voterFiles)
         {
             string prefix = voterFile[..^".Voter.txt".Length];
@@ -93,6 +96,10 @@ public static class DatabaseLoader
                 historyCount += count;
                 if (batch.Count >= DataProcessing.VoterBatchSize || historyCount >= DataProcessing.HistoryBatchSize)
                 {
+                    totalVoters += batch.Count;
+                    voterRecords += historyCount;
+                    TimeSpan diff = DateTime.UtcNow - startedProcessing;
+                    Console.WriteLine($"{diff.ToString(@"hh\:mm\:ss\.fff")}: Wrote {totalVoters:N0} voters with {voterRecords:N0} voting records");
                     writeVoters(batch);
                     batch.Clear();
                     historyCount = 0;

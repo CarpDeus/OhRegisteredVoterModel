@@ -6,7 +6,7 @@ namespace PreprocessingData;
 public class DataProcessing
 {
     internal const int VoterBatchSize = 5000;
-    internal const int HistoryBatchSize = 50000;
+    internal const int HistoryBatchSize = 250000;
 
     private static readonly (string Name, int Length, Func<VoterDataDetails, string> Value)[] VoterColumns =
     [

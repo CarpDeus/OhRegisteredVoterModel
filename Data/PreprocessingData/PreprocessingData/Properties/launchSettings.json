@@ -1,7 +1,8 @@
 {
   "profiles": {
     "PreprocessingData": {
-      "commandName": "Project"
+      "commandName": "Project",
+      "commandLineArgs": "load  -i \\\\192.168.20.10\\data-backups\\ohio_voter\\2026-output -c \"Data Source=192.168.20.150;Initial Catalog=ElectioneerStaging;Persist Security Info=True;User ID=ElectionData;Password=Pantry!Duckbill4!Reference;Multiple Active Result Sets=True;Trust Server Certificate=True;Application Name=ElectioneerStaging\""
     }
   }
 }
