@@ -21,6 +21,7 @@ namespace PreprocessingData
 
             int separatorIndex = columnHeader.IndexOf('-');
             if (separatorIndex <= 0 ||
+                string.IsNullOrWhiteSpace(columnHeader[..separatorIndex]) ||
                 separatorIndex == columnHeader.Length - 1 ||
                 !DateOnly.TryParse(
                     columnHeader[(separatorIndex + 1)..],
