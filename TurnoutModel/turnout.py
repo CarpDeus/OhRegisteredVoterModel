@@ -288,7 +288,7 @@ def predict(connection, args):
                 written += len(rows)
         if written != count:
             raise ValueError("Not all candidates were scored; check election and voter records.")
-        os.replace(temporary, output)
+        os.link(temporary, output)
     finally:
         if temporary and temporary.exists():
             temporary.unlink()
