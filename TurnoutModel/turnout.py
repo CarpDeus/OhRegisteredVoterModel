@@ -227,6 +227,8 @@ def read_candidates(path, election_id):
             raise ValueError("Candidates CSV must have exactly one column named VoterKey.")
         seen = set()
         for row in reader:
+            if None in row:
+                raise ValueError("Each candidates CSV row must contain exactly one VoterKey.")
             try:
                 voter = int(row["VoterKey"])
             except (TypeError, ValueError) as exc:
