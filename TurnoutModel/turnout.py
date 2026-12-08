@@ -155,9 +155,10 @@ def train(connection, args):
         voters += int(labels.sum())
     if classes_seen != {0, 1}:
         raise ValueError("Training requires both verified voter and nonvoter labels.")
-    joblib.dump({"version": VERSION, "model": model, "days": args.days,
-                 "train_start": args.start.isoformat(), "train_end": args.end.isoformat(),
-                 "rows": count, "baseline_rate": voters / count}, args.model)
+    with open(args.model, "xb") as file:
+        joblib.dump({"version": VERSION, "model": model, "days": args.days,
+                     "train_start": args.start.isoformat(), "train_end": args.end.isoformat(),
+                     "rows": count, "baseline_rate": voters / count}, file)
     print(f"Trained on {count} verified history rows; model saved to {args.model}.")
 
 
